@@ -79,7 +79,7 @@ Exemple : `text = "algo"` (`n = 4`)
 
 - Premier : `text[0]`
 - Dernier : `text[n - 1]` (ici `text[3]`)
-- Hors bornes (`text[4]`, `text[-1]`) : **interdit** (même idée que *index out of bounds* S5)
+- Hors bornes (`text[4]`, `text[-1]`) : **interdit** (même idée que *index out of bounds*)
 
 ---
 
@@ -178,9 +178,9 @@ Pattern *counter* S3, appliqué aux caractères.
 
 ---
 
-## Construire / concaténer
+## Concaténer avec `+`
 
-On **construit** une nouvelle chaîne en ajoutant des morceaux (`+`).
+On **joint** des chaînes déjà formées avec `+`.
 
 ```text
 greeting = "Hi"
@@ -189,7 +189,13 @@ msg = greeting + ", " + name
 OUTPUT msg    // Hi, Ada
 ```
 
-Recopie caractère par caractère :
+Ordre des `+` = ordre final des caractères.
+
+---
+
+## Construire caractère par caractère
+
+On **construit** une nouvelle chaîne en ajoutant des morceaux un à un.
 
 ```text
 result = ""
@@ -201,7 +207,7 @@ END FOR
 
 - `""` = départ vide
 - `result = result + …` **ajoute à la fin**
-- Ordre des `+` = ordre final des caractères
+- Même idée qu'un accumulateur (ex. `sum = 0`)
 
 ---
 
@@ -212,14 +218,14 @@ Un **palindrome** se lit pareil à l'endroit et à l'envers
 
 Deux approches simples :
 
-1. **Deux pointeurs** : comparer les bouts, puis se rapprocher
+1. **Indices gauche/droite** : comparer les bouts, puis se rapprocher
 2. **Inverser** puis comparer à l'original
 
-On détaille d'abord les **deux pointeurs** (pas besoin d'une 2ᵉ chaîne).
+On détaille d'abord les **indices gauche/droite** (pas besoin d'une 2ᵉ chaîne).
 
 ---
 
-## Palindrome : deux pointeurs
+## Palindrome : indices gauche/droite
 
 ```text
 n = LENGTH(text)
@@ -278,7 +284,7 @@ END IF
 - Puis comparaison globale `text = rev`
 - Utile si on a **aussi** besoin de la chaîne inversée
 
-Deux pointeurs : souvent plus direct si on veut seulement un booléen.
+Indices gauche/droite : souvent plus direct si on veut seulement un booléen.
 
 ---
 
@@ -298,7 +304,7 @@ Deux pointeurs : souvent plus direct si on veut seulement un booléen.
 1. Ai-je la **longueur** `n` ?
 2. Indices de **0** à **n - 1** inclus ?
 3. Est-ce un **parcours** (`FOR`), un **compte**, une **construction** ?
-4. Pour un palindrome : deux pointeurs **ou** reverse + compare ?
+4. Pour un palindrome : indices gauche/droite **ou** reverse + compare ?
 
 ---
 
@@ -312,7 +318,7 @@ Deux pointeurs : souvent plus direct si on veut seulement un booléen.
 | Parcours | `FOR i = 0 TO n - 1` |
 | Compter | compteur + `IF text[i] = target` |
 | Construire | `result = ""` puis `result = result + …` |
-| Palindrome | deux pointeurs, ou reverse + compare |
+| Palindrome | indices gauche/droite, ou reverse + compare |
 
 ---
 
@@ -344,11 +350,11 @@ Données de trace : `text = "method"`.
 
 ---
 
-## Exercice 6.C : Palindrome (trace)
+## Exercice 6.C : Remplacer un caractère
 
-Tracer l'algo à deux pointeurs sur une chaîne donnée. Dire si c'est un palindrome.
+Construire `result` en remplaçant chaque `oldCh` par `newCh` dans `text`.
 
-Données de trace : `text = "level"`, puis `text = "lemma"`.
+Données de trace : `text = "coffee"`, `oldCh = "f"`, `newCh = "p"`.
 
 [Exercices](exercices_seance_06.html) § 6.C
 

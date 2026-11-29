@@ -251,8 +251,8 @@
     <div id="summary" class="result" aria-live="polite"></div>
 
     <script>
-      const storageKey = "quiz_seance_06_answers_v3";
-      const checkedKey = "quiz_seance_06_checked_v3";
+      const storageKey = "quiz_seance_06_answers_v4";
+      const checkedKey = "quiz_seance_06_checked_v4";
 
       const questions = [
         {
@@ -353,7 +353,7 @@
         },
         {
           id: "q9",
-          text: "Pour tester si <code>text</code> est un palindrome avec deux pointeurs, on compare typiquement…",
+          text: "Pour tester si <code>text</code> est un palindrome avec indices gauche/droite, on compare typiquement…",
           options: [
             "<code>text[0]</code> à <code>text[1]</code> seulement",
             "<code>text[left]</code> à <code>text[right]</code> en avançant <code>left</code> et en reculant <code>right</code>",
@@ -365,7 +365,7 @@
         },
         {
           id: "q10",
-          text: "Avec l'algo à deux pointeurs, pour <code>text = \"abca\"</code> le résultat est…",
+          text: "Avec l'algo à indices gauche/droite, pour <code>text = \"abca\"</code> le résultat est…",
           options: [
             "TRUE, car les extrémités <code>a</code> et <code>a</code> coïncident",
             "FALSE : après les bouts, la paire <code>b</code>/<code>c</code> diffère",

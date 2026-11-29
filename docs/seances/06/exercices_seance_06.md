@@ -123,51 +123,63 @@ Si `text = ""` : `n = 0`, la boucle ne tourne pas, `rev` reste `""`.
 
 ---
 
-## 6.C : Palindrome (deux pointeurs), trace
+## 6.C : Remplacer un caractère
 
-On utilise l'algorithme à **deux pointeurs** vu en cours (`left`, `right`, `isPal`).
+Chaîne `text`, caractères `oldCh` et `newCh`. Construire une nouvelle chaîne `result` en **remplaçant** chaque occurrence de `oldCh` par `newCh` (les autres caractères restent inchangés). Afficher `result`.
 
-**Données de trace A :** `text = "level"`.  
-**Données de trace B :** `text = "lemma"`.
+**Données de trace :** `text = "coffee"`, `oldCh = "f"`, `newCh = "p"`.
 
-1. Pour A : remplir une *trace table* (`left`, `right`, caractères comparés, `isPal`) jusqu'à l'arrêt. Résultat ?
-2. Pour B : à quelle étape `isPal` devient `FALSE` ? Résultat final ?
-3. Écrire le *pseudocode* complet (rappel fidèle de l'algo du cours).
+1. Compléter une *trace table* (colonnes `i`, `text[i]`, remplacé ?, `result`).
+2. Écrire le *pseudocode* (parcours + concaténation conditionnelle).
+3. *Edge :* `oldCh` n'apparaît jamais → que vaut `result` ?
 
 <details class="corrige">
 <summary>Corrigé</summary>
 
-**A.** `"level"` (`n = 5`) → **TRUE**
+**OUTPUT `coppee`**.
 
-| Étape | `left` | `right` | Comparaison | `isPal` |
-| ---: | ---: | ---: | --- | --- |
-| 1 | 0 | 4 | `l` = `l` | TRUE |
-| 2 | 1 | 3 | `e` = `e` | TRUE |
-| 3 | 2 | 2 | stop (`left < right` faux) | TRUE |
+Si `oldCh` n'apparaît jamais : `result` est une copie de `text`.
 
-**B.** `"lemma"` (`n = 5`) → **FALSE**
-
-| Étape | `left` | `right` | Comparaison | `isPal` |
-| ---: | ---: | ---: | --- | --- |
-| 1 | 0 | 4 | `l` = `a` ? **No** | FALSE |
-
-Dès la première paire différente, on s'arrête.
+| `i` | `text[i]` | remplacé ? | `result` |
+| ---: | :---: | --- | --- |
+| (init) | | | `""` |
+| 0 | c | No | `"c"` |
+| 1 | o | No | `"co"` |
+| 2 | f | Yes | `"cop"` |
+| 3 | f | Yes | `"copp"` |
+| 4 | e | No | `"coppe"` |
+| 5 | e | No | `"coppee"` |
 
 ```text
 n = LENGTH(text)
-left = 0
-right = n - 1
-isPal = TRUE
-WHILE left < right AND isPal DO
-  IF text[left] <> text[right] THEN
-    isPal = FALSE
+result = ""
+FOR i = 0 TO n - 1 DO
+  IF text[i] = oldCh THEN
+    result = result + newCh
   ELSE
-    left = left + 1
-    right = right - 1
+    result = result + text[i]
   END IF
-END WHILE
-OUTPUT isPal
+END FOR
+OUTPUT result
 ```
+
+```mermaid
+flowchart TB
+  A([START]) --> B["n = LENGTH(text)"]
+  B --> C["result = empty"]
+  C --> D["i = 0"]
+  D --> E{i < n}
+  E -->|Yes| F{text[i] = oldCh}
+  F -->|Yes| G["result = result + newCh"]
+  F -->|No| H["result = result + text[i]"]
+  G --> I["i = i + 1"]
+  H --> I
+  I --> E
+  E -->|No| J[/OUTPUT result/]
+  J --> K([END])
+```
+
+(`empty` = `""` : valeur seulement dans la *trace*.)
 
 </details>
 
