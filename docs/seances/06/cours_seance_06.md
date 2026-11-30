@@ -67,7 +67,7 @@ Sans la longueur, on ne sait pas où s'arrête le parcours.
 
 ---
 
-## Indices 0-based
+## Indices à partir de 0
 
 Comme un tableau : chaque caractère a une **position**.
 
@@ -79,7 +79,7 @@ Exemple : `text = "algo"` (`n = 4`)
 
 - Premier : `text[0]`
 - Dernier : `text[n - 1]` (ici `text[3]`)
-- Hors bornes (`text[4]`, `text[-1]`) : **interdit** (même idée que *index out of bounds*)
+- Hors bornes (`text[4]`, `text[-1]`) : **interdit** (*index out of bounds*)
 
 ---
 
@@ -125,7 +125,7 @@ Même squelette que le parcours de tableau S5.
 
 ## Parcours en *flowchart*
 
-Même structure qu'un `FOR` : init, test, corps, incrément.
+Même structure que pour un tableau : init, test, corps, incrément.
 
 <div class="two-cols">
 
