@@ -42,11 +42,11 @@ Un caractère isolé se traite comme une chaîne de longueur **1** (ex. `"a"`).
 
 ```text
 word = "algo"
-n = LENGTH(word)   // n = 4
+N = LENGTH(word)   // N = 4
 ```
 
-- `n` sert de **taille**, comme pour un tableau
-- Indices utiles : de **0** à **n - 1**
+- `N` sert de **taille**, comme pour un tableau
+- Indices utiles : de **0** à **N - 1**
 - Chaîne vide : `LENGTH("") = 0`
 
 Sans la longueur, on ne sait pas où s'arrête le parcours.
@@ -55,14 +55,14 @@ Sans la longueur, on ne sait pas où s'arrête le parcours.
 
 Comme un tableau : chaque caractère a une **position**.
 
-Exemple : `text = "algo"` (`n = 4`)
+Exemple : `text = "algo"` (`N = 4`)
 
 | Indice | 0 | 1 | 2 | 3 |
 | ---: | :---: | :---: | :---: | :---: |
 | Caractère | `a` | `l` | `g` | `o` |
 
 - Premier : `text[0]`
-- Dernier : `text[n - 1]` (ici `text[3]`)
+- Dernier : `text[N - 1]` (ici `text[3]`)
 - Hors bornes (`text[4]`, `text[-1]`) : **interdit** (*index out of bounds*)
 
 ## Accéder à un caractère
@@ -89,15 +89,15 @@ Comparer un caractère : `IF text[i] = target THEN …`
 **Parcourir** = passer sur **chaque** caractère, dans l'ordre.
 
 ```text
-n = LENGTH(text)
-FOR i = 0 TO n - 1 DO
+N = LENGTH(text)
+FOR i = 0 TO N - 1 DO
   OUTPUT text[i]
 END FOR
 ```
 
 - `i` parcourt les **indices**
 - Corps : on lit `text[i]` (afficher, compter, recopier…)
-- Plage inclusive : `0` … `n - 1`
+- Plage inclusive : `0` … `N - 1`
 
 Même squelette que le parcours de tableau S5.
 
@@ -109,11 +109,11 @@ Même structure que pour un tableau : init, test, corps, incrément.
 
 <div>
 
-- Losange : `i < n`
+- Losange : `i < N`
 - **Yes** → traiter `text[i]`, puis `i = i + 1`
 - **No** → fin du parcours
 
-Bornes : `i` de **0** à **n - 1**.
+Bornes : `i` de **0** à **N - 1**.
 
 </div>
 
@@ -122,7 +122,7 @@ Bornes : `i` de **0** à **n - 1**.
 ```mermaid
 flowchart TB
   A([START]) --> B["i = 0"]
-  B --> C{i < n}
+  B --> C{i < N}
   C -->|Yes| D[/OUTPUT text[i]/]
   D --> E["i = i + 1"]
   E --> C
@@ -138,9 +138,9 @@ flowchart TB
 Combien de fois `target` apparaît dans `text` ?
 
 ```text
-n = LENGTH(text)
+N = LENGTH(text)
 count = 0
-FOR i = 0 TO n - 1 DO
+FOR i = 0 TO N - 1 DO
   IF text[i] = target THEN
     count = count + 1
   END IF
@@ -171,8 +171,8 @@ On **construit** une nouvelle chaîne en ajoutant des morceaux un à un.
 
 ```text
 result = ""
-n = LENGTH(text)
-FOR i = 0 TO n - 1 DO
+N = LENGTH(text)
+FOR i = 0 TO N - 1 DO
   result = result + text[i]
 END FOR
 ```
@@ -196,9 +196,9 @@ On détaille d'abord les **indices gauche/droite** (pas besoin d'une 2ᵉ chaîn
 ## Palindrome : indices gauche/droite
 
 ```text
-n = LENGTH(text)
+N = LENGTH(text)
 left = 0
-right = n - 1
+right = N - 1
 isPal = TRUE
 WHILE left < right AND isPal DO
   IF text[left] <> text[right] THEN
@@ -217,7 +217,7 @@ OUTPUT isPal
 
 ## Trace : `"kayak"`
 
-`n = 5` · indices `0..4` · caractères `k a y a k`
+`N = 5` · indices `0..4` · caractères `k a y a k`
 
 | Étape | `left` | `right` | Comparaison | `isPal` |
 | ---: | ---: | ---: | --- | --- |
@@ -227,14 +227,14 @@ OUTPUT isPal
 
 Résultat : **TRUE**.
 
-Contre-exemple `"abc"` (`n = 3`) : dès la 1ʳᵉ paire, `a` ≠ `c` → `isPal = FALSE`.
+Contre-exemple `"abc"` (`N = 3`) : dès la 1ʳᵉ paire, `a` ≠ `c` → `isPal = FALSE`.
 
 ## Variante : inverser puis comparer
 
 ```text
-n = LENGTH(text)
+N = LENGTH(text)
 rev = ""
-FOR i = n - 1 TO 0 STEP -1 DO
+FOR i = N - 1 TO 0 STEP -1 DO
   rev = rev + text[i]
 END FOR
 IF text = rev THEN
@@ -252,8 +252,8 @@ Indices gauche/droite : souvent plus direct si on veut seulement un booléen.
 
 ## Pièges fréquents
 
-1. Oublier `n = LENGTH(text)` avant le `FOR`
-2. Bornes : `TO n` au lieu de `TO n - 1` (hors bornes)
+1. Oublier `N = LENGTH(text)` avant le `FOR`
+2. Bornes : `TO N` au lieu de `TO N - 1` (hors bornes)
 3. Confondre **indice** et **caractère** (`i` vs `text[i]`)
 4. Concaténation : partir de `""`, pas d'une valeur « magique »
 5. Palindrome : s'arrêter quand `left >= right` (ne pas croiser sans test)
@@ -261,8 +261,8 @@ Indices gauche/droite : souvent plus direct si on veut seulement un booléen.
 
 ## Checklist
 
-1. Ai-je la **longueur** `n` ?
-2. Indices de **0** à **n - 1** inclus ?
+1. Ai-je la **longueur** `N` ?
+2. Indices de **0** à **N - 1** inclus ?
 3. Est-ce un **parcours** (`FOR`), un **compte**, une **construction** ?
 4. Pour un palindrome : indices gauche/droite **ou** reverse + compare ?
 
@@ -271,9 +271,9 @@ Indices gauche/droite : souvent plus direct si on veut seulement un booléen.
 | Idée | À retenir |
 | --- | --- |
 | `STRING` | suite ordonnée de caractères |
-| `LENGTH` | taille `n`, indices `0..n-1` |
+| `LENGTH` | taille `N`, indices `0..N-1` |
 | `text[i]` | caractère à la position `i` |
-| Parcours | `FOR i = 0 TO n - 1` |
+| Parcours | `FOR i = 0 TO N - 1` |
 | Compter | compteur + `IF text[i] = target` |
 | Construire | `result = ""` puis `result = result + …` |
 | Palindrome | indices gauche/droite, ou reverse + compare |

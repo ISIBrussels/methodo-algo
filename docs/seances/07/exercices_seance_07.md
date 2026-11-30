@@ -184,9 +184,9 @@ END FUNCTION
 
 ```text
 FUNCTION countChar(text : STRING, target : STRING) : INTEGER
-  n = LENGTH(text)
+  N = LENGTH(text)
   count = 0
-  FOR i = 0 TO n - 1 DO
+  FOR i = 0 TO N - 1 DO
     IF text[i] = target THEN
       count = count + 1
     END IF
@@ -208,7 +208,7 @@ Trace pour `"banana"`, `"a"` :
 | 5 | a | Yes | 3 |
 
 **RETURN 3**.  
-`countChar("", "x")` → **`0`** (`n = 0`, boucle inactive).
+`countChar("", "x")` → **`0`** (`N = 0`, boucle inactive).
 
 </details>
 

@@ -251,8 +251,8 @@
     <div id="summary" class="result" aria-live="polite"></div>
 
     <script>
-      const storageKey = "quiz_seance_07_answers_v3";
-      const checkedKey = "quiz_seance_07_checked_v3";
+      const storageKey = "quiz_seance_07_answers_v4";
+      const checkedKey = "quiz_seance_07_checked_v4";
 
       const questions = [
         {
@@ -331,13 +331,13 @@
           id: "q7",
           text: "Pour une fonction qui parcourt une <code>STRING</code> caractère par caractère, on obtient typiquement la borne via…",
           options: [
-            "un paramètre <code>n</code> obligatoire, sans jamais appeler <code>LENGTH</code>",
-            "<code>n = LENGTH(text)</code> (souvent dans la fonction), puis <code>FOR i = 0 TO n - 1</code>",
+            "un paramètre <code>N</code> obligatoire, sans jamais appeler <code>LENGTH</code>",
+            "<code>N = LENGTH(text)</code> (souvent dans la fonction), puis <code>FOR i = 0 TO N - 1</code>",
             "uniquement <code>text[0]</code>, qui contient toujours la longueur",
-            "un <code>WHILE</code> sans jamais connaître <code>n</code>",
+            "un <code>WHILE</code> sans jamais connaître <code>N</code>",
           ],
           correct: 1,
-          feedback: "Comme en S6 : <code>LENGTH(text)</code> donne <code>n</code>, puis indices <code>0 .. n - 1</code>. On peut calculer <code>n</code> dans la fonction à partir du paramètre <code>text</code>.",
+          feedback: "Comme en S6 : <code>LENGTH(text)</code> donne <code>N</code>, puis indices <code>0 .. N - 1</code>. On peut calculer <code>N</code> dans la fonction à partir du paramètre <code>text</code>.",
         },
         {
           id: "q8",

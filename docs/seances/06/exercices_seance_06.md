@@ -41,9 +41,9 @@ Voyelles dans `"education"` : `e`, `u`, `a`, `i`, `o` → **OUTPUT 5**.
 | 8 | n | No | 5 |
 
 ```text
-n = LENGTH(word)
+N = LENGTH(word)
 count = 0
-FOR i = 0 TO n - 1 DO
+FOR i = 0 TO N - 1 DO
   ch = word[i]
   IF ch = "a" OR ch = "e" OR ch = "i" OR ch = "o" OR ch = "u" THEN
     count = count + 1
@@ -54,10 +54,10 @@ OUTPUT count
 
 ```mermaid
 flowchart TB
-  A([START]) --> B["n = LENGTH(word)"]
+  A([START]) --> B["N = LENGTH(word)"]
   B --> C["count = 0"]
   C --> D["i = 0"]
-  D --> E{i < n}
+  D --> E{i < N}
   E -->|Yes| F["ch = word[i]"]
   F --> G{ch is vowel}
   G -->|Yes| H["count = count + 1"]
@@ -79,7 +79,7 @@ Chaîne `text`. Construire une nouvelle chaîne `rev` qui contient les caractèr
 **Données de trace :** `text = "method"`.
 
 1. Quelle est la valeur finale de `rev` ?
-2. Écrire le *pseudocode* (boucle qui part de la fin, ou boucle croissante avec `text[n - 1 - i]`).
+2. Écrire le *pseudocode* (boucle qui part de la fin, ou boucle croissante avec `text[N - 1 - i]`).
 3. *Edge :* que se passe-t-il si `text = ""` ?
 
 <details class="corrige">
@@ -88,9 +88,9 @@ Chaîne `text`. Construire une nouvelle chaîne `rev` qui contient les caractèr
 **OUTPUT `dohtem`**.
 
 ```text
-n = LENGTH(text)
+N = LENGTH(text)
 rev = ""
-FOR i = n - 1 TO 0 STEP -1 DO
+FOR i = N - 1 TO 0 STEP -1 DO
   rev = rev + text[i]
 END FOR
 OUTPUT rev
@@ -99,15 +99,15 @@ OUTPUT rev
 Variante (indices croissants) :
 
 ```text
-n = LENGTH(text)
+N = LENGTH(text)
 rev = ""
-FOR i = 0 TO n - 1 DO
-  rev = rev + text[n - 1 - i]
+FOR i = 0 TO N - 1 DO
+  rev = rev + text[N - 1 - i]
 END FOR
 OUTPUT rev
 ```
 
-Si `text = ""` : `n = 0`, la boucle ne tourne pas, `rev` reste `""`.
+Si `text = ""` : `N = 0`, la boucle ne tourne pas, `rev` reste `""`.
 
 | `i` (STEP -1) | `text[i]` | `rev` |
 | ---: | :---: | --- |
@@ -151,9 +151,9 @@ Si `oldCh` n'apparaît jamais : `result` est une copie de `text`.
 | 5 | e | No | `"coppee"` |
 
 ```text
-n = LENGTH(text)
+N = LENGTH(text)
 result = ""
-FOR i = 0 TO n - 1 DO
+FOR i = 0 TO N - 1 DO
   IF text[i] = oldCh THEN
     result = result + newCh
   ELSE
@@ -165,10 +165,10 @@ OUTPUT result
 
 ```mermaid
 flowchart TB
-  A([START]) --> B["n = LENGTH(text)"]
+  A([START]) --> B["N = LENGTH(text)"]
   B --> C["result = empty"]
   C --> D["i = 0"]
-  D --> E{i < n}
+  D --> E{i < N}
   E -->|Yes| F{text[i] = oldCh}
   F -->|Yes| G["result = result + newCh"]
   F -->|No| H["result = result + text[i]"]
@@ -215,9 +215,9 @@ Si `raw = "hello"` : aucun chiffre → `digits = ""`.
 | 5 | c | No | `"123"` |
 
 ```text
-n = LENGTH(raw)
+N = LENGTH(raw)
 digits = ""
-FOR i = 0 TO n - 1 DO
+FOR i = 0 TO N - 1 DO
   ch = raw[i]
   IF ch >= "0" AND ch <= "9" THEN
     digits = digits + ch
@@ -228,10 +228,10 @@ OUTPUT digits
 
 ```mermaid
 flowchart TB
-  A([START]) --> B["n = LENGTH(raw)"]
+  A([START]) --> B["N = LENGTH(raw)"]
   B --> C["digits = empty"]
   C --> D["i = 0"]
-  D --> E{i < n}
+  D --> E{i < N}
   E -->|Yes| F["ch = raw[i]"]
   F --> G{ch is digit}
   G -->|Yes| H["digits = digits + ch"]

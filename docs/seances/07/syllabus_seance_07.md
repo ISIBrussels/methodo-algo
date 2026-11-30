@@ -170,9 +170,9 @@ Aucun résultat à récupérer : c'est une `PROCEDURE`.
 
 ```text
 FUNCTION countChar(text : STRING, target : STRING) : INTEGER
-  n = LENGTH(text)
+  N = LENGTH(text)
   count = 0
-  FOR i = 0 TO n - 1 DO
+  FOR i = 0 TO N - 1 DO
     IF text[i] = target THEN
       count = count + 1
     END IF
@@ -189,9 +189,9 @@ END FUNCTION
 
 ```text
 FUNCTION isPalindrome(text : STRING) : BOOLEAN
-  n = LENGTH(text)
+  N = LENGTH(text)
   left = 0
-  right = n - 1
+  right = N - 1
   WHILE left < right DO
     IF text[left] <> text[right] THEN
       RETURN FALSE
@@ -261,7 +261,7 @@ Ne pas tout dessiner dans le même losange.
 2. Seulement un **effet** (afficher, remplir) → `PROCEDURE` + `CALL` ?
 3. Paramètres typés, arguments dans le **bon ordre** ?
 4. Locals vs globals : qui peut **modifier** quoi ?
-5. Chaînes : passer `text`, utiliser `LENGTH` et indices `0..n-1` ?
+5. Chaînes : passer `text`, utiliser `LENGTH` et indices `0..N-1` ?
 
 ## Synthèse
 

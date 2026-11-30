@@ -251,8 +251,8 @@
     <div id="summary" class="result" aria-live="polite"></div>
 
     <script>
-      const storageKey = "quiz_seance_06_answers_v4";
-      const checkedKey = "quiz_seance_06_checked_v4";
+      const storageKey = "quiz_seance_06_answers_v5";
+      const checkedKey = "quiz_seance_06_checked_v5";
 
       const questions = [
         {
@@ -281,7 +281,7 @@
         },
         {
           id: "q3",
-          text: "Avec <code>word = \"stack\"</code> et <code>n = LENGTH(word)</code>, que vaut <code>word[n - 1]</code> ?",
+          text: "Avec <code>word = \"stack\"</code> et <code>N = LENGTH(word)</code>, que vaut <code>word[N - 1]</code> ?",
           options: [
             "<code>\"s\"</code>",
             "<code>\"t\"</code>",
@@ -289,31 +289,31 @@
             "<code>\"k\"</code>",
           ],
           correct: 3,
-          feedback: "<code>n = 5</code>, donc <code>n - 1 = 4</code>. Dernier caractère : <code>word[4] = \"k\"</code>. Ne pas lire <code>word[n]</code> (hors bornes).",
+          feedback: "<code>N = 5</code>, donc <code>N - 1 = 4</code>. Dernier caractère : <code>word[4] = \"k\"</code>. Ne pas lire <code>word[N]</code> (hors bornes).",
         },
         {
           id: "q4",
-          text: "Si <code>n = LENGTH(text)</code> et <code>n ≥ 1</code>, le dernier caractère valide est…",
+          text: "Si <code>N = LENGTH(text)</code> et <code>N ≥ 1</code>, le dernier caractère valide est…",
           options: [
-            "<code>text[n]</code>",
-            "<code>text[n - 1]</code>",
+            "<code>text[N]</code>",
+            "<code>text[N - 1]</code>",
             "<code>text[0]</code> uniquement",
-            "<code>text[n + 1]</code>",
+            "<code>text[N + 1]</code>",
           ],
           correct: 1,
-          feedback: "Comme pour un tableau S5 : indices de <code>0</code> à <code>n - 1</code>. <code>text[n]</code> est hors bornes.",
+          feedback: "Comme pour un tableau S5 : indices de <code>0</code> à <code>N - 1</code>. <code>text[N]</code> est hors bornes.",
         },
         {
           id: "q5",
           text: "Pour parcourir chaque caractère de <code>text</code> une fois, on écrit typiquement…",
           options: [
-            "<code>FOR i = 0 TO n</code>",
-            "<code>FOR i = 1 TO n</code>",
-            "<code>FOR i = 0 TO n - 1</code>",
-            "<code>FOR i = n TO 0</code> sans <code>STEP</code>",
+            "<code>FOR i = 0 TO N</code>",
+            "<code>FOR i = 1 TO N</code>",
+            "<code>FOR i = 0 TO N - 1</code>",
+            "<code>FOR i = N TO 0</code> sans <code>STEP</code>",
           ],
           correct: 2,
-          feedback: "Après <code>n = LENGTH(text)</code>, la plage inclusive est <code>0 .. n - 1</code>. <code>TO n</code> tente <code>text[n]</code> (*index out of bounds*).",
+          feedback: "Après <code>N = LENGTH(text)</code>, la plage inclusive est <code>0 .. N - 1</code>. <code>TO N</code> tente <code>text[N]</code> (*index out of bounds*).",
         },
         {
           id: "q6",
@@ -361,7 +361,7 @@
             "<code>text</code> à <code>\"\"</code> sans parcours",
           ],
           correct: 1,
-          feedback: "<code>left = 0</code>, <code>right = n - 1</code>, puis tant que <code>left &lt; right</code> on compare les bouts. Dès qu'une paire diffère → pas palindrome.",
+          feedback: "<code>left = 0</code>, <code>right = N - 1</code>, puis tant que <code>left &lt; right</code> on compare les bouts. Dès qu'une paire diffère → pas palindrome.",
         },
         {
           id: "q10",
