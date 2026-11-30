@@ -2983,6 +2983,249 @@ function alignIfThenMerge(svg) {
 }
 
 /**
+ * TB diamonds whose Yes lands on a *process rectangle* and No on an exit
+ * (OUTPUT parallelogram and/or END) often park both boxes on the same band
+ * edge-to-edge (fused shape) — e.g. S5 exo 5.E copy/fill. Keep S3-style
+ * side-by-side when Yes is already an I/O parallelogram (INPUT vs OUTPUT).
+ *
+ * Park the No column to the right of the diamond at mid-height (5.A No→END
+ * style). Stack END under OUTPUT when both exist. Does not change stroke /
+ * marker geometry — only node parking + orthogonal edge rewrite.
+ */
+function separateProcessYesNoExits(svg) {
+  /** @type {Map<string, {shape:string, inner:string, verts:ReturnType<typeof diamondVertices>|null, center:{x:number,y:number}|null}>} */
+  const nodes = new Map();
+  for (const m of svg.matchAll(
+    /<g class="node" data-id="([^"]+)"[^>]*data-shape="([^"]+)"[^>]*>([\s\S]*?)<\/g>/g,
+  )) {
+    const poly = /<polygon points="([^"]+)"/.exec(m[3]);
+    nodes.set(m[1], {
+      shape: m[2],
+      inner: m[3],
+      verts: m[2] === "diamond" && poly ? diamondVertices(poly[1]) : null,
+      center: nodeCenter(m[3], m[2]),
+    });
+  }
+
+  /** @type {{from:string,to:string,label:string,attrs:string}[]} */
+  const edges = [];
+  for (const m of svg.matchAll(/<polyline class="edge"([^>]*)\/>/g)) {
+    const attrs = m[1];
+    const from = /data-from="([^"]*)"/.exec(attrs)?.[1];
+    const to = /data-to="([^"]*)"/.exec(attrs)?.[1];
+    const label = /data-label="([^"]*)"/.exec(attrs)?.[1] ?? "";
+    if (!from || !to) continue;
+    edges.push({ from, to, label, attrs });
+  }
+
+  /** @type {Map<string, string[]>} */
+  const incoming = new Map();
+  /** @type {Map<string, typeof edges>} */
+  const outgoing = new Map();
+  for (const e of edges) {
+    if (!incoming.has(e.to)) incoming.set(e.to, []);
+    incoming.get(e.to).push(e.from);
+    if (!outgoing.has(e.from)) outgoing.set(e.from, []);
+    outgoing.get(e.from).push(e);
+  }
+
+  const MIN_GAP = 40;
+  const GAP_NO = 36;
+  const GAP_STACK = 28;
+  let next = svg;
+
+  const refresh = (id) => {
+    const idAttr = escapeAttr(id);
+    const g = new RegExp(
+      `<g class="node" data-id="${idAttr}"[^>]*data-shape="([^"]+)"[^>]*>([\\s\\S]*?)<\\/g>`,
+    ).exec(next);
+    if (!g) return;
+    const poly = /<polygon points="([^"]+)"/.exec(g[2]);
+    nodes.set(id, {
+      shape: g[1],
+      inner: g[2],
+      verts: g[1] === "diamond" && poly ? diamondVertices(poly[1]) : null,
+      center: nodeCenter(g[2], g[1]),
+    });
+  };
+
+  const shiftNode = (id, sdx, sdy) => {
+    if (Math.abs(sdx) < 0.5 && Math.abs(sdy) < 0.5) return;
+    const idAttr = escapeAttr(id);
+    next = next.replace(
+      new RegExp(
+        `(<g class="node" data-id="${idAttr}"[^>]*>)([\\s\\S]*?)(<\\/g>)`,
+      ),
+      (_, open, inner, close) =>
+        `${open}${translateNodeGroup(inner, sdx, sdy)}${close}`,
+    );
+    refresh(id);
+  };
+
+  const bboxX = (id) => {
+    const n = nodes.get(id);
+    if (!n) return null;
+    const poly = /<polygon points="([^"]+)"/.exec(n.inner);
+    if (poly) {
+      const coords = parsePoints(poly[1]);
+      return {
+        min: Math.min(...coords.map((p) => p.x)),
+        max: Math.max(...coords.map((p) => p.x)),
+      };
+    }
+    // Use (^|\s)width= so we never match stroke-width.
+    const rectX = /(?:^|\s)x="([^"]+)"/.exec(n.inner);
+    const rectW = /(?:^|\s)width="([^"]+)"/.exec(n.inner);
+    if (n.shape === "rectangle" && rectX && rectW) {
+      const x = Number(rectX[1]);
+      return { min: x, max: x + Number(rectW[1]) };
+    }
+    const ell = /<ellipse[^>]*cx="([^"]+)"[^>]*rx="([^"]+)"/.exec(n.inner);
+    if (ell) {
+      const cx = Number(ell[1]);
+      const rx = Number(ell[2]);
+      return { min: cx - rx, max: cx + rx };
+    }
+    // Stadium often uses <rect> under the hood.
+    if (rectX && rectW) {
+      const x = Number(rectX[1]);
+      return { min: x, max: x + Number(rectW[1]) };
+    }
+    return null;
+  };
+
+  for (const [did, dNode] of nodes) {
+    if (!dNode.verts || !dNode.center) continue;
+    const yes = edges.find(
+      (e) => e.from === did && e.label.trim().toLowerCase() === "yes",
+    );
+    const no = edges.find(
+      (e) => e.from === did && e.label.trim().toLowerCase() === "no",
+    );
+    if (!yes || !no) continue;
+    const yesNode = nodes.get(yes.to);
+    const noNode = nodes.get(no.to);
+    if (!yesNode?.center || !noNode?.center) continue;
+    // Only process-rectangle Yes (not S3 INPUT parallelogram side-by-side).
+    if (yesNode.shape !== "rectangle") continue;
+    const noIsExit =
+      noNode.shape === "stadium" ||
+      noNode.shape === "parallelogram" ||
+      noNode.shape === "rectangle";
+    if (!noIsExit) continue;
+    // Exit column: No is END, or No → exclusive END (OUTPUT → END).
+    let endId = null;
+    if (noNode.shape === "stadium") {
+      endId = null; // no itself is END
+    } else {
+      const outs = (outgoing.get(no.to) || []).filter((e) => e.to !== did);
+      if (
+        outs.length === 1 &&
+        nodes.get(outs[0].to)?.shape === "stadium" &&
+        (incoming.get(outs[0].to) || []).length === 1
+      ) {
+        endId = outs[0].to;
+      } else if (noNode.shape !== "parallelogram") {
+        continue;
+      }
+    }
+
+    const yesBox = bboxX(yes.to);
+    const noBox = bboxX(no.to);
+    if (!yesBox || !noBox) continue;
+    const sameBand = Math.abs(yesNode.center.y - noNode.center.y) < 50;
+    if (!sameBand) continue;
+    const left = yesNode.center.x <= noNode.center.x ? yesBox : noBox;
+    const right = yesNode.center.x <= noNode.center.x ? noBox : yesBox;
+    const gap = right.min - left.max;
+    if (gap >= MIN_GAP) continue;
+
+    const d = dNode.verts;
+    const noSide = noNode.center.x >= d.cx ? "right" : "left";
+    const noStub = diamondExitStub(d, noSide);
+    const noTop = nodeFacePort(noNode.inner, noNode.shape, "top");
+    const noLeft = nodeFacePort(noNode.inner, noNode.shape, "left");
+    if (!noTop || !noLeft) continue;
+
+    // Park No exit to the right of the stub at diamond mid-height (5.A).
+    const targetLeftX = noStub.x + GAP_NO;
+    const targetTopY = noStub.y - (noNode.center.y - noTop.y);
+    shiftNode(no.to, targetLeftX - noLeft.x, targetTopY - noTop.y);
+
+    if (endId) {
+      const endBefore = nodes.get(endId);
+      const endTop = nodeFacePort(endBefore.inner, endBefore.shape, "top");
+      const noNow = nodes.get(no.to);
+      const noBot = nodeFacePort(noNow.inner, noNow.shape, "bottom");
+      if (endTop && noBot) {
+        shiftNode(endId, noBot.x - endTop.x, noBot.y + GAP_STACK - endTop.y);
+      }
+    }
+
+    // Also ensure horizontal gap vs Yes body after the vertical park.
+    {
+      const yesBox2 = bboxX(yes.to);
+      const noBox2 = bboxX(no.to);
+      if (yesBox2 && noBox2) {
+        const gap2 =
+          noBox2.min >= yesBox2.max
+            ? noBox2.min - yesBox2.max
+            : yesBox2.min - noBox2.max;
+        if (gap2 < MIN_GAP && noBox2.min < yesBox2.max) {
+          const need = MIN_GAP - (noBox2.min - yesBox2.max);
+          shiftNode(no.to, need, 0);
+          if (endId) shiftNode(endId, need, 0);
+        }
+      }
+    }
+
+    const noFresh = nodes.get(no.to);
+    const endFresh = endId ? nodes.get(endId) : null;
+    const stroke = /stroke="([^"]+)"/.exec(no.attrs)?.[1] ?? "#757575";
+    const sw = /stroke-width="([^"]+)"/.exec(no.attrs)?.[1] ?? "1.5";
+    const marker =
+      /marker-end="([^"]*)"/.exec(no.attrs)?.[1] || "url(#arrowhead)";
+    const mkEdge = (from, to, label, pts) => {
+      const lab = ` data-label="${escapeAttr(label ?? "")}"`;
+      return `<polyline class="edge" fill="none" stroke="${escapeAttr(stroke)}" stroke-width="${escapeAttr(sw)}" stroke-linecap="round" stroke-linejoin="round" points="${formatPoints(pts)}" marker-end="${escapeAttr(marker)}" data-from="${escapeAttr(from)}" data-to="${escapeAttr(to)}"${lab}/>`;
+    };
+
+    const noLand =
+      nodeFacePort(noFresh.inner, noFresh.shape, "left") ||
+      nodeFacePort(noFresh.inner, noFresh.shape, "top");
+    if (!noLand) continue;
+    const noPts = dedupePoints([
+      { ...d[noSide] },
+      { ...noStub },
+      { x: noStub.x, y: noLand.y },
+      { ...noLand },
+    ]);
+    let endPts = null;
+    if (endId && endFresh) {
+      const noBot = nodeFacePort(noFresh.inner, noFresh.shape, "bottom");
+      const endTop = nodeFacePort(endFresh.inner, endFresh.shape, "top");
+      if (noBot && endTop) {
+        endPts = dedupePoints([{ ...noBot }, { ...endTop }]);
+      }
+    }
+
+    next = next.replace(/<polyline class="edge"([^>]*)\/>/g, (full, attrs) => {
+      const from = /data-from="([^"]*)"/.exec(attrs)?.[1];
+      const to = /data-to="([^"]*)"/.exec(attrs)?.[1];
+      if (from === did && to === no.to) {
+        return mkEdge(did, no.to, no.label, noPts);
+      }
+      if (endId && endPts && from === no.to && to === endId) {
+        return mkEdge(no.to, endId, "", endPts);
+      }
+      return full;
+    });
+  }
+
+  return next;
+}
+
+/**
  * Nested FOR loops (TB) — same primitives as S3 WHILE / rewireDiamondPorts:
  * diamondExitStub, GAP_BELOW_DIAMOND, left/right Yes/No drops, bottom-tip
  * returns. No aimPast / insetEndpoint (native markers like the TB spine).
@@ -3509,15 +3752,17 @@ function renderDiagram(source) {
       paintEdgesAboveNodes(
         transparentizeEdgeLabels(
           nudgeEdgeLabelsNearSource(
-            alignNestedLoopsTB(
-              alignIfThenMerge(
-                placeDiamondsBelowPredecessors(
-                  alignRepeatInputDiamond(
-                    alignLoopBodyColumn(
-                      collapseJunctionNodes(
-                        rewireDiamondPorts(
-                          retargetParallelogramPorts(
-                            applyParallelograms(svg, lean),
+            separateProcessYesNoExits(
+              alignNestedLoopsTB(
+                alignIfThenMerge(
+                  placeDiamondsBelowPredecessors(
+                    alignRepeatInputDiamond(
+                      alignLoopBodyColumn(
+                        collapseJunctionNodes(
+                          rewireDiamondPorts(
+                            retargetParallelogramPorts(
+                              applyParallelograms(svg, lean),
+                            ),
                           ),
                         ),
                       ),
