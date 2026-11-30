@@ -217,24 +217,34 @@ OUTPUT k
 OUTPUT dst
 ```
 
+*Parcours de copie* :
+
 ```mermaid
 flowchart TB
   A([START]) --> B["k = zero"]
   B --> C["i = zero"]
   C --> D{i < N}
-  D -->|Yes| E{src[i] < threshold}
-  E -->|Yes| F["dst[k] = src[i]"]
-  F --> G["k = k + one"]
-  G --> H["i = i + one"]
-  E -->|No| H
+  D -->|Yes| P["v = src［i］"]
+  P --> E{v < threshold}
+  E -->|Yes| F["dst［k］ = v<br/>k = k + one"]
+  E -->|No| H["i = i + one"]
+  F --> H
   H --> D
-  D -->|No| I["j = k"]
-  I --> J{j < N}
-  J -->|Yes| K["dst[j] = zero"]
-  K --> L["j = j + one"]
-  L --> J
-  J -->|No| M[/OUTPUT k, dst/]
-  M --> N([END])
+  D -->|No| M[/OUTPUT k/]
+  M --> Z([END])
+```
+
+*Remplissage des zéros* :
+
+```mermaid
+flowchart TB
+  A([START]) --> B["j = k"]
+  B --> C{j < N}
+  C -->|Yes| D["dst［j］ = zero"]
+  D --> E["j = j + one"]
+  E --> C
+  C -->|No| F[/OUTPUT dst/]
+  F --> G([END])
 ```
 
 (`zero` = 0, `one` = 1 : valeurs seulement dans la *trace*.)
