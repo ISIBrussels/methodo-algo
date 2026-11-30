@@ -33,7 +33,7 @@ Une **chaîne** (*string*) est une suite ordonnée de **caractères** (*characte
 
 ## Type `STRING`
 
-Déjà vu en S1 : `STRING` = texte entre guillemets.
+Déjà vu plus tôt : `STRING` = texte entre guillemets.
 
 ```text
 DECLARE word : STRING
