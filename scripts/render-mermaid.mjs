@@ -3141,14 +3141,13 @@ function alignElseIfCascadeTB(svg) {
     return `<polyline class="edge" fill="none" stroke="${escapeAttr(strokeOf(attrs))}" stroke-width="${escapeAttr(swOf(attrs))}" stroke-linecap="round" stroke-linejoin="round" points="${formatPoints(pts)}" marker-end="${escapeAttr(markerOf(attrs))}" data-from="${escapeAttr(from)}" data-to="${escapeAttr(to)}"${lab}/>`;
   };
 
-  const routeSideDrop = (d, side, land) => {
+  /** Tip → stub → straight vertical into the top edge at stub.x (no L-jog). */
+  const routeSideDropVertical = (d, side, topY) => {
     const stub = diamondExitStub(d, side);
-    // Straight vertical after the stub when land.x matches stub.x.
     return dedupePoints([
       { ...d[side] },
       { ...stub },
-      { x: stub.x, y: land.y },
-      { ...land },
+      { x: stub.x, y: topY },
     ]);
   };
 
@@ -3196,7 +3195,9 @@ function alignElseIfCascadeTB(svg) {
     if (cascade.verts.top.y < minTop) dy = minTop - cascade.verts.top.y;
     for (const id of moveIds) shiftNode(id, dx, dy);
 
-    // 3) Park / separate Yes+No terminal parallelograms of the cascade diamond.
+    // 3) Park Yes+No terminal parallelograms of the cascade diamond so each
+    //    stub.x sits on the top edge (straight vertical entry, no L-jog) while
+    //    keeping a horizontal gap between the pair.
     const cNode = nodes.get(no.to);
     if (!cNode?.verts || !cNode.center) continue;
     const cYes = edges.find(
@@ -3219,59 +3220,60 @@ function alignElseIfCascadeTB(svg) {
           cYesNode.center.x <= cNode.center.x ? "left" : "right";
         const cNoSide = cYesSide === "left" ? "right" : "left";
         const targetTopY = c.bottom.y + GAP;
+        const yesDropStub = diamondExitStub(c, cYesSide);
+        const noDropStub = diamondExitStub(c, cNoSide);
 
-        const park = (tid, side) => {
+        // Rank both at the same top Y first (X fixed next).
+        for (const tid of [cYes.to, cNo.to]) {
           const n = nodes.get(tid);
           const top = n && nodeFacePort(n.inner, n.shape, "top");
-          if (!top) return;
-          const stub = diamondExitStub(c, side);
-          shiftNode(tid, stub.x - top.x, targetTopY - top.y);
-        };
-        park(cYes.to, cYesSide);
-        park(cNo.to, cNoSide);
-
-        const leftId =
-          (nodes.get(cYes.to)?.center?.x ?? 0) <=
-          (nodes.get(cNo.to)?.center?.x ?? 0)
-            ? cYes.to
-            : cNo.to;
-        const rightId = leftId === cYes.to ? cNo.to : cYes.to;
-        const leftBox = bboxX(leftId);
-        const rightBox = bboxX(rightId);
-        if (leftBox && rightBox) {
-          const gap = rightBox.min - leftBox.max;
-          if (gap < MIN_PAIR_GAP) {
-            const need = (MIN_PAIR_GAP - gap) / 2;
-            shiftNode(leftId, -need, 0);
-            shiftNode(rightId, need, 0);
-          }
+          if (top) shiftNode(tid, 0, targetTopY - top.y);
         }
 
-        // After pair separation, re-align under stubs on X only if still close.
-        // Keep the gap: only nudge if a face centre drifted far from stub.
-        for (const [tid, side] of [
-          [cYes.to, cYesSide],
-          [cNo.to, cNoSide],
-        ]) {
-          const n = nodes.get(tid);
-          const top = n && nodeFacePort(n.inner, n.shape, "top");
-          if (!top) continue;
-          const stub = diamondExitStub(c, side);
-          // Prefer stub alignment when it does not collapse the pair gap.
-          const otherId = tid === cYes.to ? cNo.to : cYes.to;
-          const trialDx = stub.x - top.x;
-          if (Math.abs(trialDx) < 0.5) continue;
-          shiftNode(tid, trialDx, 0);
-          const a = bboxX(tid);
-          const b = bboxX(otherId);
-          if (a && b) {
-            const lo = a.min <= b.min ? a : b;
-            const hi = a.min <= b.min ? b : a;
-            if (hi.min - lo.max < MIN_PAIR_GAP) {
-              // Revert stub snap — gap wins.
-              shiftNode(tid, -trialDx, 0);
+        const leftId = cYesSide === "left" ? cYes.to : cNo.to;
+        const rightId = leftId === cYes.to ? cNo.to : cYes.to;
+        const leftStubX =
+          leftId === cYes.to ? yesDropStub.x : noDropStub.x;
+        const rightStubX =
+          rightId === cYes.to ? yesDropStub.x : noDropStub.x;
+        const leftBox0 = bboxX(leftId);
+        const rightBox0 = bboxX(rightId);
+        if (leftBox0 && rightBox0) {
+          const leftW = leftBox0.max - leftBox0.min;
+          const rightW = rightBox0.max - rightBox0.min;
+          // Prefer centering each under its stub; if that collapses the gap,
+          // pack around the stub midpoint so both stubs stay on the top edge.
+          let leftMin = leftStubX - leftW / 2;
+          let rightMin = rightStubX - rightW / 2;
+          if (rightMin < leftMin + leftW + MIN_PAIR_GAP) {
+            const mid = (leftStubX + rightStubX) / 2;
+            leftMin = mid - MIN_PAIR_GAP / 2 - leftW;
+            rightMin = mid + MIN_PAIR_GAP / 2;
+            // Keep each stub inside its top edge (≥4px inset).
+            const inset = 4;
+            leftMin = Math.min(
+              Math.max(leftMin, leftStubX - leftW + inset),
+              leftStubX - inset,
+            );
+            rightMin = Math.min(
+              Math.max(rightMin, rightStubX - rightW + inset),
+              rightStubX - inset,
+            );
+            if (rightMin < leftMin + leftW + MIN_PAIR_GAP) {
+              // Stub coverage wins over perfect gap: push right just enough.
+              rightMin = leftMin + leftW + MIN_PAIR_GAP;
+              if (rightStubX > rightMin + rightW - inset) {
+                rightMin = rightStubX - rightW + inset;
+                leftMin = rightMin - MIN_PAIR_GAP - leftW;
+              }
+              if (leftStubX < leftMin + inset) {
+                leftMin = leftStubX - inset;
+                rightMin = leftMin + leftW + MIN_PAIR_GAP;
+              }
             }
           }
+          shiftNode(leftId, leftMin - leftBox0.min, 0);
+          shiftNode(rightId, rightMin - bboxX(rightId).min, 0);
         }
 
         const cFresh = nodes.get(no.to);
@@ -3281,16 +3283,13 @@ function alignElseIfCascadeTB(svg) {
             [cNo.to, cNoSide, cNo],
           ]) {
             const n = nodes.get(tid);
-            const land = n && nodeFacePort(n.inner, n.shape, "top");
-            if (!land) continue;
-            edgeMap.set(
-              `${no.to}->${tid}`,
-              {
-                pts: routeSideDrop(cFresh.verts, side, land),
-                label: edge.label,
-                attrs: edge.attrs,
-              },
-            );
+            const top = n && nodeFacePort(n.inner, n.shape, "top");
+            if (!top) continue;
+            edgeMap.set(`${no.to}->${tid}`, {
+              pts: routeSideDropVertical(cFresh.verts, side, top.y),
+              label: edge.label,
+              attrs: edge.attrs,
+            });
           }
         }
       }
@@ -3298,10 +3297,12 @@ function alignElseIfCascadeTB(svg) {
 
     // 4) Clearance: cascade Yes vertical must not skim RETURN lo's right edge
     //    (same X band, different Y still reads as "arrow through RETURN lo").
+    //    Keep first-diamond Yes stub over RETURN lo's top so entry stays vertical.
     {
       const cFresh = nodes.get(no.to);
       const loBox = bboxX(yes.to);
-      if (cFresh?.verts && loBox) {
+      const dNow = nodes.get(did);
+      if (cFresh?.verts && loBox && dNow?.verts) {
         const cYes = edges.find(
           (e) => e.from === no.to && e.label.trim().toLowerCase() === "yes",
         );
@@ -3312,20 +3313,27 @@ function alignElseIfCascadeTB(svg) {
             : "right";
         const dropX = diamondExitStub(cFresh.verts, cYesSide).x;
         if (dropX < loBox.max + CASCADE_YES_CLEAR) {
-          shiftNode(yes.to, dropX - CASCADE_YES_CLEAR - loBox.max, 0);
+          const firstYesStub = diamondExitStub(dNow.verts, yesSide);
+          const loW = loBox.max - loBox.min;
+          const inset = 4;
+          // Furthest left while keeping first Yes stub on the top edge.
+          const minAllowed = firstYesStub.x - loW + inset;
+          const wantMax = dropX - CASCADE_YES_CLEAR;
+          const newMin = Math.max(minAllowed, wantMax - loW);
+          shiftNode(yes.to, newMin - loBox.min, 0);
         }
       }
     }
 
-    // 5) Rewire first diamond Yes / No edges.
+    // 5) Rewire first diamond Yes / No edges (vertical RETURN entry).
     const dFresh = nodes.get(did);
     const yesFresh = nodes.get(yes.to);
     const noFresh = nodes.get(no.to);
     if (dFresh?.verts && yesFresh) {
-      const land = nodeFacePort(yesFresh.inner, yesFresh.shape, "top");
-      if (land) {
+      const top = nodeFacePort(yesFresh.inner, yesFresh.shape, "top");
+      if (top) {
         edgeMap.set(`${did}->${yes.to}`, {
-          pts: routeSideDrop(dFresh.verts, yesSide, land),
+          pts: routeSideDropVertical(dFresh.verts, yesSide, top.y),
           label: yes.label,
           attrs: yes.attrs,
         });
