@@ -2983,6 +2983,386 @@ function alignIfThenMerge(svg) {
 }
 
 /**
+ * TB ELSE-IF cascade: Yes → terminal RETURN parallelogram, No → next diamond
+ * (e.g. S7 clamp). Mermaid often parks RETURN lo on the same band as the next
+ * diamond, so that diamond's Yes arrow clips it; No→diamond gets a mid jog;
+ * bottom RETURN pair can be edge-glued. Lift the Yes terminal beside the first
+ * diamond, align the cascade diamond under the No stub (straight vertical
+ * after the turn), and separate sibling RETURN parallelograms. Stroke/markers
+ * unchanged.
+ */
+function alignElseIfCascadeTB(svg) {
+  /** @type {Map<string, {shape:string, inner:string, verts:ReturnType<typeof diamondVertices>|null, center:{x:number,y:number}|null}>} */
+  const nodes = new Map();
+  for (const m of svg.matchAll(
+    /<g class="node" data-id="([^"]+)"[^>]*data-shape="([^"]+)"[^>]*>([\s\S]*?)<\/g>/g,
+  )) {
+    const poly = /<polygon points="([^"]+)"/.exec(m[3]);
+    nodes.set(m[1], {
+      shape: m[2],
+      inner: m[3],
+      verts: m[2] === "diamond" && poly ? diamondVertices(poly[1]) : null,
+      center: nodeCenter(m[3], m[2]),
+    });
+  }
+
+  /** @type {{from:string,to:string,label:string,attrs:string}[]} */
+  const edges = [];
+  for (const m of svg.matchAll(/<polyline class="edge"([^>]*)\/>/g)) {
+    const attrs = m[1];
+    const from = /data-from="([^"]*)"/.exec(attrs)?.[1];
+    const to = /data-to="([^"]*)"/.exec(attrs)?.[1];
+    const label = /data-label="([^"]*)"/.exec(attrs)?.[1] ?? "";
+    if (!from || !to) continue;
+    edges.push({ from, to, label, attrs });
+  }
+
+  /** @type {Map<string, string[]>} */
+  const incoming = new Map();
+  /** @type {Map<string, typeof edges>} */
+  const outgoing = new Map();
+  for (const e of edges) {
+    if (!incoming.has(e.to)) incoming.set(e.to, []);
+    incoming.get(e.to).push(e.from);
+    if (!outgoing.has(e.from)) outgoing.set(e.from, []);
+    outgoing.get(e.from).push(e);
+  }
+
+  const GAP = 40;
+  const MIN_PAIR_GAP = 40;
+  /** Keep Yes-drop of the cascade diamond clear of RETURN lo's right edge. */
+  const CASCADE_YES_CLEAR = 18;
+  let next = svg;
+
+  const refresh = (id) => {
+    const idAttr = escapeAttr(id);
+    const g = new RegExp(
+      `<g class="node" data-id="${idAttr}"[^>]*data-shape="([^"]+)"[^>]*>([\\s\\S]*?)<\\/g>`,
+    ).exec(next);
+    if (!g) return;
+    const poly = /<polygon points="([^"]+)"/.exec(g[2]);
+    nodes.set(id, {
+      shape: g[1],
+      inner: g[2],
+      verts: g[1] === "diamond" && poly ? diamondVertices(poly[1]) : null,
+      center: nodeCenter(g[2], g[1]),
+    });
+  };
+
+  const shiftNode = (id, sdx, sdy) => {
+    if (Math.abs(sdx) < 0.5 && Math.abs(sdy) < 0.5) return;
+    const idAttr = escapeAttr(id);
+    next = next.replace(
+      new RegExp(
+        `(<g class="node" data-id="${idAttr}"[^>]*>)([\\s\\S]*?)(<\\/g>)`,
+      ),
+      (_, open, inner, close) =>
+        `${open}${translateNodeGroup(inner, sdx, sdy)}${close}`,
+    );
+    refresh(id);
+  };
+
+  const bboxX = (id) => {
+    const n = nodes.get(id);
+    if (!n) return null;
+    const poly = /<polygon points="([^"]+)"/.exec(n.inner);
+    if (poly) {
+      const coords = parsePoints(poly[1]);
+      return {
+        min: Math.min(...coords.map((p) => p.x)),
+        max: Math.max(...coords.map((p) => p.x)),
+      };
+    }
+    return null;
+  };
+
+  const botY = (id) => {
+    const n = nodes.get(id);
+    if (!n) return null;
+    if (n.verts) return n.verts.bottom.y;
+    return nodeFacePort(n.inner, n.shape, "bottom")?.y ?? n.center?.y ?? null;
+  };
+
+  const isTerminalParallelogram = (id) => {
+    const n = nodes.get(id);
+    if (!n || n.shape !== "parallelogram") return false;
+    return (outgoing.get(id) || []).length === 0;
+  };
+
+  /** Exclusive descendants of root (not reachable from avoidId). */
+  const exclusiveDescendants = (root, avoidId) => {
+    /** @type {Set<string>} */
+    const avoidReach = new Set();
+    const stackAvoid = [avoidId];
+    while (stackAvoid.length) {
+      const cur = stackAvoid.pop();
+      if (!cur || avoidReach.has(cur)) continue;
+      avoidReach.add(cur);
+      for (const e of outgoing.get(cur) || []) stackAvoid.push(e.to);
+    }
+    /** @type {string[]} */
+    const out = [];
+    /** @type {Set<string>} */
+    const seen = new Set([root]);
+    const stack = [root];
+    while (stack.length) {
+      const cur = stack.pop();
+      for (const e of outgoing.get(cur) || []) {
+        if (seen.has(e.to) || avoidReach.has(e.to)) continue;
+        // Shared merge targets (multiple parents) stay put.
+        const parents = incoming.get(e.to) || [];
+        if (parents.some((p) => p !== cur && !seen.has(p))) continue;
+        seen.add(e.to);
+        out.push(e.to);
+        stack.push(e.to);
+      }
+    }
+    return out;
+  };
+
+  // Top-to-bottom: process upper diamonds first so lower cascades see lifts.
+  const diamondIds = [...nodes.entries()]
+    .filter(([, n]) => n.verts && n.center)
+    .sort((a, b) => a[1].center.y - b[1].center.y)
+    .map(([id]) => id);
+
+  /** @type {Map<string, {pts:ReturnType<typeof dedupePoints>, label:string, attrs:string}>} */
+  const edgeMap = new Map();
+
+  const strokeOf = (attrs) =>
+    /stroke="([^"]+)"/.exec(attrs)?.[1] ?? "#757575";
+  const swOf = (attrs) =>
+    /stroke-width="([^"]+)"/.exec(attrs)?.[1] ?? "1.5";
+  const markerOf = (attrs) =>
+    /marker-end="([^"]*)"/.exec(attrs)?.[1] || "url(#arrowhead)";
+
+  const mkEdge = (from, to, label, pts, attrs) => {
+    const lab = ` data-label="${escapeAttr(label ?? "")}"`;
+    return `<polyline class="edge" fill="none" stroke="${escapeAttr(strokeOf(attrs))}" stroke-width="${escapeAttr(swOf(attrs))}" stroke-linecap="round" stroke-linejoin="round" points="${formatPoints(pts)}" marker-end="${escapeAttr(markerOf(attrs))}" data-from="${escapeAttr(from)}" data-to="${escapeAttr(to)}"${lab}/>`;
+  };
+
+  const routeSideDrop = (d, side, land) => {
+    const stub = diamondExitStub(d, side);
+    // Straight vertical after the stub when land.x matches stub.x.
+    return dedupePoints([
+      { ...d[side] },
+      { ...stub },
+      { x: stub.x, y: land.y },
+      { ...land },
+    ]);
+  };
+
+  for (const did of diamondIds) {
+    const dNode = nodes.get(did);
+    if (!dNode?.verts || !dNode.center) continue;
+    const yes = edges.find(
+      (e) => e.from === did && e.label.trim().toLowerCase() === "yes",
+    );
+    const no = edges.find(
+      (e) => e.from === did && e.label.trim().toLowerCase() === "no",
+    );
+    if (!yes || !no) continue;
+    if (!isTerminalParallelogram(yes.to)) continue;
+    const nextD = nodes.get(no.to);
+    if (!nextD?.verts || !nextD.center) continue;
+
+    const yesNode = nodes.get(yes.to);
+    if (!yesNode?.center) continue;
+
+    const yesSide = yesNode.center.x <= dNode.center.x ? "left" : "right";
+    const noSide = yesSide === "left" ? "right" : "left";
+    const d = dNode.verts;
+
+    // 1) Lift Yes RETURN beside the first diamond (short drop under Yes stub).
+    const yesStub = diamondExitStub(d, yesSide);
+    const yesTop = nodeFacePort(yesNode.inner, yesNode.shape, "top");
+    if (yesTop) {
+      const targetTopY = d.bottom.y + GAP;
+      shiftNode(yes.to, yesStub.x - yesTop.x, targetTopY - yesTop.y);
+    }
+
+    // 2) Align cascade diamond under No stub; keep it below Yes RETURN.
+    const noStub = diamondExitStub(d, noSide);
+    const moveIds = [no.to, ...exclusiveDescendants(no.to, yes.to)];
+    const cascade = nodes.get(no.to);
+    if (!cascade?.verts) continue;
+    let dx = noStub.x - cascade.verts.top.x;
+    const yesBot = botY(yes.to);
+    const minTop =
+      yesBot != null
+        ? Math.max(d.bottom.y + GAP, yesBot + GAP)
+        : d.bottom.y + GAP;
+    let dy = 0;
+    if (cascade.verts.top.y < minTop) dy = minTop - cascade.verts.top.y;
+    for (const id of moveIds) shiftNode(id, dx, dy);
+
+    // 3) Park / separate Yes+No terminal parallelograms of the cascade diamond.
+    const cNode = nodes.get(no.to);
+    if (!cNode?.verts || !cNode.center) continue;
+    const cYes = edges.find(
+      (e) => e.from === no.to && e.label.trim().toLowerCase() === "yes",
+    );
+    const cNo = edges.find(
+      (e) => e.from === no.to && e.label.trim().toLowerCase() === "no",
+    );
+    if (
+      cYes &&
+      cNo &&
+      isTerminalParallelogram(cYes.to) &&
+      isTerminalParallelogram(cNo.to)
+    ) {
+      const c = cNode.verts;
+      const cYesNode = nodes.get(cYes.to);
+      const cNoNode = nodes.get(cNo.to);
+      if (cYesNode?.center && cNoNode?.center) {
+        const cYesSide =
+          cYesNode.center.x <= cNode.center.x ? "left" : "right";
+        const cNoSide = cYesSide === "left" ? "right" : "left";
+        const targetTopY = c.bottom.y + GAP;
+
+        const park = (tid, side) => {
+          const n = nodes.get(tid);
+          const top = n && nodeFacePort(n.inner, n.shape, "top");
+          if (!top) return;
+          const stub = diamondExitStub(c, side);
+          shiftNode(tid, stub.x - top.x, targetTopY - top.y);
+        };
+        park(cYes.to, cYesSide);
+        park(cNo.to, cNoSide);
+
+        const leftId =
+          (nodes.get(cYes.to)?.center?.x ?? 0) <=
+          (nodes.get(cNo.to)?.center?.x ?? 0)
+            ? cYes.to
+            : cNo.to;
+        const rightId = leftId === cYes.to ? cNo.to : cYes.to;
+        const leftBox = bboxX(leftId);
+        const rightBox = bboxX(rightId);
+        if (leftBox && rightBox) {
+          const gap = rightBox.min - leftBox.max;
+          if (gap < MIN_PAIR_GAP) {
+            const need = (MIN_PAIR_GAP - gap) / 2;
+            shiftNode(leftId, -need, 0);
+            shiftNode(rightId, need, 0);
+          }
+        }
+
+        // After pair separation, re-align under stubs on X only if still close.
+        // Keep the gap: only nudge if a face centre drifted far from stub.
+        for (const [tid, side] of [
+          [cYes.to, cYesSide],
+          [cNo.to, cNoSide],
+        ]) {
+          const n = nodes.get(tid);
+          const top = n && nodeFacePort(n.inner, n.shape, "top");
+          if (!top) continue;
+          const stub = diamondExitStub(c, side);
+          // Prefer stub alignment when it does not collapse the pair gap.
+          const otherId = tid === cYes.to ? cNo.to : cYes.to;
+          const trialDx = stub.x - top.x;
+          if (Math.abs(trialDx) < 0.5) continue;
+          shiftNode(tid, trialDx, 0);
+          const a = bboxX(tid);
+          const b = bboxX(otherId);
+          if (a && b) {
+            const lo = a.min <= b.min ? a : b;
+            const hi = a.min <= b.min ? b : a;
+            if (hi.min - lo.max < MIN_PAIR_GAP) {
+              // Revert stub snap — gap wins.
+              shiftNode(tid, -trialDx, 0);
+            }
+          }
+        }
+
+        const cFresh = nodes.get(no.to);
+        if (cFresh?.verts) {
+          for (const [tid, side, edge] of [
+            [cYes.to, cYesSide, cYes],
+            [cNo.to, cNoSide, cNo],
+          ]) {
+            const n = nodes.get(tid);
+            const land = n && nodeFacePort(n.inner, n.shape, "top");
+            if (!land) continue;
+            edgeMap.set(
+              `${no.to}->${tid}`,
+              {
+                pts: routeSideDrop(cFresh.verts, side, land),
+                label: edge.label,
+                attrs: edge.attrs,
+              },
+            );
+          }
+        }
+      }
+    }
+
+    // 4) Clearance: cascade Yes vertical must not skim RETURN lo's right edge
+    //    (same X band, different Y still reads as "arrow through RETURN lo").
+    {
+      const cFresh = nodes.get(no.to);
+      const loBox = bboxX(yes.to);
+      if (cFresh?.verts && loBox) {
+        const cYes = edges.find(
+          (e) => e.from === no.to && e.label.trim().toLowerCase() === "yes",
+        );
+        const cYesNode = cYes ? nodes.get(cYes.to) : null;
+        const cYesSide =
+          cYesNode?.center && cYesNode.center.x <= cFresh.center.x
+            ? "left"
+            : "right";
+        const dropX = diamondExitStub(cFresh.verts, cYesSide).x;
+        if (dropX < loBox.max + CASCADE_YES_CLEAR) {
+          shiftNode(yes.to, dropX - CASCADE_YES_CLEAR - loBox.max, 0);
+        }
+      }
+    }
+
+    // 5) Rewire first diamond Yes / No edges.
+    const dFresh = nodes.get(did);
+    const yesFresh = nodes.get(yes.to);
+    const noFresh = nodes.get(no.to);
+    if (dFresh?.verts && yesFresh) {
+      const land = nodeFacePort(yesFresh.inner, yesFresh.shape, "top");
+      if (land) {
+        edgeMap.set(`${did}->${yes.to}`, {
+          pts: routeSideDrop(dFresh.verts, yesSide, land),
+          label: yes.label,
+          attrs: yes.attrs,
+        });
+      }
+    }
+    if (dFresh?.verts && noFresh?.verts) {
+      // Straight: tip → stub → vertical into next diamond top (no mid jog).
+      const stub = diamondExitStub(dFresh.verts, noSide);
+      const end = { ...noFresh.verts.top };
+      edgeMap.set(`${did}->${no.to}`, {
+        pts: dedupePoints([
+          { ...dFresh.verts[noSide] },
+          { ...stub },
+          { x: stub.x, y: end.y },
+          { ...end },
+        ]),
+        label: no.label,
+        attrs: no.attrs,
+      });
+    }
+  }
+
+  if (edgeMap.size === 0) return next;
+
+  next = next.replace(/<polyline class="edge"([^>]*)\/>/g, (full, attrs) => {
+    const from = /data-from="([^"]*)"/.exec(attrs)?.[1];
+    const to = /data-to="([^"]*)"/.exec(attrs)?.[1];
+    if (!from || !to) return full;
+    const hit = edgeMap.get(`${from}->${to}`);
+    if (!hit) return full;
+    return mkEdge(from, to, hit.label, hit.pts, hit.attrs);
+  });
+
+  return next;
+}
+
+/**
  * TB diamonds whose Yes lands on a *process rectangle* and No on an exit
  * (OUTPUT parallelogram and/or END) often park both boxes on the same band
  * edge-to-edge (fused shape) — e.g. S5 exo 5.E copy/fill. Keep S3-style
@@ -3753,15 +4133,17 @@ function renderDiagram(source) {
         transparentizeEdgeLabels(
           nudgeEdgeLabelsNearSource(
             separateProcessYesNoExits(
-              alignNestedLoopsTB(
-                alignIfThenMerge(
-                  placeDiamondsBelowPredecessors(
-                    alignRepeatInputDiamond(
-                      alignLoopBodyColumn(
-                        collapseJunctionNodes(
-                          rewireDiamondPorts(
-                            retargetParallelogramPorts(
-                              applyParallelograms(svg, lean),
+              alignElseIfCascadeTB(
+                alignNestedLoopsTB(
+                  alignIfThenMerge(
+                    placeDiamondsBelowPredecessors(
+                      alignRepeatInputDiamond(
+                        alignLoopBodyColumn(
+                          collapseJunctionNodes(
+                            rewireDiamondPorts(
+                              retargetParallelogramPorts(
+                                applyParallelograms(svg, lean),
+                              ),
                             ),
                           ),
                         ),
